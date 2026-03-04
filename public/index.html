@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat App - Мій Розклад</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        /* Auth Styles */
+        .auth-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .auth-box {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 450px;
+        }
+
+        .auth-box h2 {
+            color: #667eea;
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 28px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .auth-switch {
+            text-align: center;
+            margin-top: 20px;
+            color: #666;
+        }
+
+        .auth-switch a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .auth-switch a:hover {
+            text-decoration: underline;
+        }
+
+        .error-message {
+            background: #fee;
+            color: #c33;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .success-message {
+            background: #efe;
+            color: #3c3;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        /* Chat Layout */
+        .chat-container {
+            display: none;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            height: 100vh;
+        }
+
+        .chat-wrapper {
+            display: grid;
+            grid-template-columns: 350px 1fr 250px;
+            gap: 20px;
+            height: 100%;
+        }
+
+        /* Publications Panel */
+        .publications-panel {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow-y: auto;
+        }
+
+        .publications-panel h3 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 22px;
+            padding-bottom: 15px;
+            border-bottom: 3px solid #667eea;
+        }
+
+        .publication-item {
+            background: #f8f9ff;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+        }
+
+        .publication-item img {
+            max-width: 100%;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+
+        .publication-author {
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .publication-time {
+            font-size: 12px;
+            color: #999;
+            margin-bottom: 8px;
+        }
+
+        .new-publication-form {
+            background: #f8f9ff;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+
+        .new-publication-form textarea {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            resize: vertical;
+            min-height: 80px;
+            margin-bottom: 10px;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .file-input-label {
+            display: block;
+            padding: 10px;
+            background: white;
+            border: 2px dashed #667eea;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            color: #667eea;
+            transition: all 0.3s;
+        }
+
+        .file-input-label:hover {
+            background: #f0f3ff;
+        }
+
+        /* Chat Panel */
+        .chat-panel {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chat-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-header h3 {
+            font-size: 24px;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: white;
+            color: #667eea;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 25px;
+            overflow-y: auto;
+            background: #f8f9ff;
+        }
+
+        .message {
+            margin-bottom: 20px;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.own {
+            text-align: right;
+        }
+
+        .message-bubble {
+            display: inline-block;
+            padding: 12px 18px;
+            border-radius: 18px;
+            max-width: 70%;
+            word-wrap: break-word;
+        }
+
+        .message:not(.own) .message-bubble {
+            background: white;
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .message.own .message-bubble {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message-author {
+            font-size: 12px;
+            color: #667eea;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .message.own .message-author {
+            color: rgba(255,255,255,0.8);
+        }
+
+        .message-time {
+            font-size: 11px;
+            color: #999;
+            margin-top: 5px;
+        }
+
+        .message.own .message-time {
+            color: rgba(255,255,255,0.7);
+        }
+
+        .message-image {
+            max-width: 100%;
+            border-radius: 10px;
+            margin-top: 8px;
+            cursor: pointer;
+        }
+
+        .typing-indicator {
+            font-style: italic;
+            color: #999;
+            font-size: 14px;
+            padding: 5px 25px;
+        }
+
+        .chat-input-area {
+            padding: 20px 25px;
+            background: white;
+            border-top: 2px solid #f0f0f0;
+        }
+
+        .chat-input-wrapper {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .chat-input {
+            flex: 1;
+            padding: 14px 18px;
+            border: 2px solid #e0e0e0;
+            border-radius: 25px;
+            font-size: 15px;
+            transition: border-color 0.3s;
+        }
+
+        .chat-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .send-btn, .attach-btn {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s;
+        }
+
+        .send-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .attach-btn {
+            background: #f0f0f0;
+            color: #666;
+        }
+
+        .send-btn:hover, .attach-btn:hover {
+            transform: scale(1.1);
+        }
+
+        /* Private Chat Panel */
+        .private-chat-panel {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .private-chat-panel h3 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 22px;
+            padding-bottom: 15px;
+            border-bottom: 3px solid #667eea;
+        }
+
+        .user-search {
+            margin-bottom: 20px;
+        }
+
+        .user-search input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 14px;
+        }
+
+        .user-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .user-item {
+            padding: 12px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-item:hover {
+            background: #f0f3ff;
+        }
+
+        .user-item.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .user-item-avatar {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .private-chat-area {
+            margin-top: 20px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .private-messages {
+            flex: 1;
+            background: #f8f9ff;
+            border-radius: 12px;
+            padding: 15px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+            min-height: 200px;
+        }
+
+        .private-input {
+            display: flex;
+            gap: 8px;
+        }
+
+        .private-input input {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 20px;
+        }
+
+        .private-input button {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            background: #667eea;
+            color: white;
+            cursor: pointer;
+        }
+
+        /* Admin Panel */
+        .admin-panel {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .admin-content {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            max-width: 800px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .admin-content h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .user-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        .user-table th, .user-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .user-table th {
+            background: #f8f9ff;
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .close-admin {
+            float: right;
+            background: #f44;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .chat-wrapper {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr auto;
+            }
+            
+            .publications-panel, .private-chat-panel {
+                display: none;
+            }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .badge {
+            background: #f44;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 12px;
+            margin-left: 8px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Auth Section -->
+    <div class="auth-container" id="authContainer">
+        <!-- Login Form -->
+        <div class="auth-box" id="loginForm">
+            <h2>🔐 Вхід в чат</h2>
+            <div id="loginError"></div>
+            <form onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="loginEmail" required placeholder="your@email.com">
+                </div>
+                <div class="form-group">
+                    <label>Пароль</label>
+                    <input type="password" id="loginPassword" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn">Увійти</button>
+            </form>
+            <div class="auth-switch">
+                Немає акаунту? <a onclick="showRegister()">Зареєструватися</a>
+            </div>
+        </div>
+
+        <!-- Register Form -->
+        <div class="auth-box hidden" id="registerForm">
+            <h2>📝 Реєстрація</h2>
+            <div id="registerError"></div>
+            <div id="verifySection" class="hidden">
+                <div class="success-message">
+                    Код підтвердження відправлено на вашу пошту!
+                </div>
+                <div class="form-group">
+                    <label>Код підтвердження</label>
+                    <input type="text" id="verifyCode" placeholder="123456" maxlength="6">
+                </div>
+                <button class="btn" onclick="verifyEmail()">Підтвердити</button>
+            </div>
+            <form id="registerMainForm" onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label>Ім'я</label>
+                    <input type="text" id="registerName" placeholder="Ваше ім'я">
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="registerEmail" required placeholder="your@email.com">
+                </div>
+                <div class="form-group">
+                    <label>Пароль</label>
+                    <input type="password" id="registerPassword" required placeholder="Мінімум 6 символів" minlength="6">
+                </div>
+                <button type="submit" class="btn">Зареєструватися</button>
+            </form>
+            <div class="auth-switch">
+                Вже маєте акаунт? <a onclick="showLogin()">Увійти</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat Section -->
+    <div class="chat-container" id="chatContainer">
+        <div class="chat-wrapper">
+            <!-- Publications Panel -->
+            <div class="publications-panel">
+                <h3>📌 Публікації</h3>
+                <div class="new-publication-form">
+                    <textarea id="pubContent" placeholder="Що хочете опублікувати?"></textarea>
+                    <div class="file-input-wrapper">
+                        <input type="file" id="pubImage" accept="image/*" onchange="handlePubImage(this)">
+                        <label for="pubImage" class="file-input-label">
+                            📷 Додати зображення
+                        </label>
+                    </div>
+                    <button class="btn" onclick="publishPost()" style="padding: 10px;">
+                        Опублікувати
+                    </button>
+                </div>
+                <div id="publicationsList"></div>
+            </div>
+
+            <!-- Main Chat -->
+            <div class="chat-panel">
+                <div class="chat-header">
+                    <h3>💬 Загальний чат</h3>
+                    <div class="user-info">
+                        <span id="currentUserName"></span>
+                        <div class="user-avatar" id="currentUserAvatar"></div>
+                        <button onclick="logout()" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 15px; border-radius: 8px; cursor: pointer; margin-left: 10px;">
+                            Вихід
+                        </button>
+                        <button id="adminBtn" onclick="showAdminPanel()" style="display: none; background: #f44; border: none; color: white; padding: 8px 15px; border-radius: 8px; cursor: pointer; margin-left: 10px;">
+                            Адмінка
+                        </button>
+                    </div>
+                </div>
+                <div class="chat-messages" id="chatMessages"></div>
+                <div class="typing-indicator" id="typingIndicator"></div>
+                <div class="chat-input-area">
+                    <div class="chat-input-wrapper">
+                        <div class="file-input-wrapper" style="width: auto;">
+                            <input type="file" id="chatImage" accept="image/*" onchange="sendImage(this)">
+                            <label for="chatImage" class="attach-btn">
+                                📷
+                            </label>
+                        </div>
+                        <input type="text" class="chat-input" id="messageInput" 
+                               placeholder="Введіть повідомлення..." 
+                               onkeypress="handleKeyPress(event)"
+                               oninput="handleTyping()">
+                        <button class="send-btn" onclick="sendMessage()">
+                            ➤
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Private Chat Panel -->
+            <div class="private-chat-panel">
+                <h3>👥 Користувачі</h3>
+                <div class="user-search">
+                    <input type="text" id="userSearch" placeholder="Пошук користувача..." oninput="searchUsers()">
+                </div>
+                <div class="user-list" id="userList"></div>
+                <div class="private-chat-area" id="privateChatArea">
+                    <div class="private-messages" id="privateMessages"></div>
+                    <div class="private-input">
+                        <input type="text" id="privateMessageInput" placeholder="Повідомлення...">
+                        <button onclick="sendPrivateMessage()">➤</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Panel -->
+    <div class="admin-panel" id="adminPanel">
+        <div class="admin-content">
+            <button class="close-admin" onclick="hideAdminPanel()">✕ Закрити</button>
+            <h2>👨‍💼 Панель адміністратора</h2>
+            <h3>Користувачі:</h3>
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th>Ім'я</th>
+                        <th>Email</th>
+                        <th>Роль</th>
+                        <th>Дата реєстрації</th>
+                    </tr>
+                </thead>
+                <tbody id="adminUserList"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let socket;
+        let currentUser = null;
+        let currentPrivateChat = null;
+        let typingTimeout;
+
+        // Initialize
+        window.onload = () => {
+            const savedUser = localStorage.getItem('currentUser');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                showChat();
+            }
+        };
+
+        // Auth Functions
+        function showRegister() {
+            document.getElementById('loginForm').classList.add('hidden');
+            document.getElementById('registerForm').classList.remove('hidden');
+        }
+
+        function showLogin() {
+            document.getElementById('registerForm').classList.add('hidden');
+            document.getElementById('loginForm').classList.remove('hidden');
+            document.getElementById('verifySection').classList.add('hidden');
+            document.getElementById('registerMainForm').classList.remove('hidden');
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            const email = document.getElementById('registerEmail').value;
+            const password = document.getElementById('registerPassword').value;
+            const name = document.getElementById('registerName').value;
+
+            try {
+                const response = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password, name })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    document.getElementById('registerMainForm').classList.add('hidden');
+                    document.getElementById('verifySection').classList.remove('hidden');
+                    document.getElementById('verifySection').dataset.email = email;
+                } else {
+                    document.getElementById('registerError').innerHTML = 
+                        `<div class="error-message">${data.message}</div>`;
+                }
+            } catch (error) {
+                document.getElementById('registerError').innerHTML = 
+                    `<div class="error-message">Помилка реєстрації</div>`;
+            }
+        }
+
+        async function verifyEmail() {
+            const email = document.getElementById('verifySection').dataset.email;
+            const code = document.getElementById('verifyCode').value;
+
+            try {
+                const response = await fetch('/api/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, code })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    alert('Email підтверджено! Тепер увійдіть.');
+                    showLogin();
+                } else {
+                    alert(data.message);
+                }
+            } catch (error) {
+                alert('Помилка підтвердження');
+            }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+
+            try {
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    currentUser = data.user;
+                    localStorage.setItem('currentUser', JSON.stringify(currentUser));
+                    localStorage.setItem('token', data.token);
+                    showChat();
+                } else {
+                    document.getElementById('loginError').innerHTML = 
+                        `<div class="error-message">${data.message}</div>`;
+                }
+            } catch (error) {
+                document.getElementById('loginError').innerHTML = 
+                    `<div class="error-message">Помилка входу</div>`;
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('currentUser');
+            localStorage.removeItem('token');
+            location.reload();
+        }
+
+        function showChat() {
+            document.getElementById('authContainer').style.display = 'none';
+            document.getElementById('chatContainer').style.display = 'block';
+            document.getElementById('currentUserName').textContent = currentUser.name;
+            document.getElementById('currentUserAvatar').textContent = currentUser.name.charAt(0).toUpperCase();
+            
+            if (currentUser.isAdmin) {
+                document.getElementById('adminBtn').style.display = 'block';
+            }
+
+            connectSocket();
+            loadUsers();
+            loadPublications();
+        }
+
+        // Socket.IO Connection
+        function connectSocket() {
+            socket = io();
+            
+            socket.on('connect', () => {
+                socket.emit('join_chat', currentUser);
+            });
+
+            socket.on('receive_message', (message) => {
+                addMessage(message);
+            });
+
+            socket.on('chat_history', (messages) => {
+                const container = document.getElementById('chatMessages');
+                container.innerHTML = '';
+                messages.forEach(msg => addMessage(msg));
+            });
+
+            socket.on('user_joined', (user) => {
+                addSystemMessage(`${user.name} приєднався до чату`);
+                loadUsers();
+            });
+
+            socket.on('user_left', (user) => {
+                addSystemMessage(`${user.name} вийшов з чату`);
+                loadUsers();
+            });
+
+            socket.on('user_typing', (user) => {
+                document.getElementById('typingIndicator').textContent = `${user.name} друкує...`;
+            });
+
+            socket.on('user_stop_typing', () => {
+                document.getElementById('typingIndicator').textContent = '';
+            });
+
+            socket.on('new_publication', (pub) => {
+                addPublication(pub);
+            });
+        }
+
+        // Chat Functions
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const content = input.value.trim();
+            
+            if (content && socket) {
+                socket.emit('send_message', {
+                    author: currentUser.name,
+                    email: currentUser.email,
+                    content: content
+                });
+                input.value = '';
+                socket.emit('stop_typing');
+            }
+        }
+
+        async function sendImage(input) {
+            if (input.files && input.files[0]) {
+                const formData = new FormData();
+                formData.append('image', input.files[0]);
+
+                try {
+                    const response = await fetch('/api/upload', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const data = await response.json();
+                    
+                    if (response.ok && socket) {
+                        socket.emit('send_message', {
+                            author: currentUser.name,
+                            email: currentUser.email,
+                            content: '',
+                            imageUrl: data.imageUrl
+                        });
+                    }
+                } catch (error) {
+                    alert('Помилка завантаження зображення');
+                }
+            }
+        }
+
+        function addMessage(message) {
+            const container = document.getElementById('chatMessages');
+            const isOwn = message.email === currentUser.email;
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isOwn ? 'own' : ''}`;
+            
+            let content = '';
+            if (message.content) {
+                content += `<div>${escapeHtml(message.content)}</div>`;
+            }
+            if (message.imageUrl) {
+                content += `<img src="${message.imageUrl}" class="message-image" onclick="window.open(this.src)">`;
+            }
+            
+            const time = new Date(message.timestamp).toLocaleTimeString('uk-UA', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            
+            messageDiv.innerHTML = `
+                <div class="message-bubble">
+                    ${!isOwn ? `<div class="message-author">${message.author}</div>` : ''}
+                    ${content}
+                    <div class="message-time">${time}</div>
+                </div>
+            `;
+            
+            container.appendChild(messageDiv);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function addSystemMessage(text) {
+            const container = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.style.textAlign = 'center';
+            div.style.color = '#999';
+            div.style.margin = '10px 0';
+            div.style.fontSize = '13px';
+            div.textContent = text;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function handleTyping() {
+            if (socket) {
+                socket.emit('typing');
+                clearTimeout(typingTimeout);
+                typingTimeout = setTimeout(() => {
+                    socket.emit('stop_typing');
+                }, 1000);
+            }
+        }
+
+        // Publications
+        async function publishPost() {
+            const content = document.getElementById('pubContent').value;
+            const imageInput = document.getElementById('pubImage');
+            
+            if (!content && !imageInput.files[0]) {
+                alert('Додайте текст або зображення');
+                return;
+            }
+
+            let imageUrl = null;
+            if (imageInput.files[0]) {
+                const formData = new FormData();
+                formData.append('image', imageInput.files[0]);
+                
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                imageUrl = data.imageUrl;
+            }
+
+            try {
+                const response = await fetch('/api/publications', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        content,
+                        imageUrl,
+                        author: currentUser.name
+                    })
+                });
+
+                if (response.ok) {
+                    document.getElementById('pubContent').value = '';
+                    imageInput.value = '';
+                }
+            } catch (error) {
+                alert('Помилка публікації');
+            }
+        }
+
+        async function loadPublications() {
+            try {
+                const response = await fetch('/api/publications');
+                const publications = await response.json();
+                
+                const container = document.getElementById('publicationsList');
+                container.innerHTML = '';
+                publications.forEach(pub => addPublication(pub));
+            } catch (error) {
+                console.error('Error loading publications:', error);
+            }
+        }
+
+        function addPublication(pub) {
+            const container = document.getElementById('publicationsList');
+            const div = document.createElement('div');
+            div.className = 'publication-item';
+            
+            const time = new Date(pub.createdAt).toLocaleString('uk-UA');
+            
+            let content = `
+                <div class="publication-author">${pub.author}</div>
+                <div class="publication-time">${time}</div>
+            `;
+            
+            if (pub.content) {
+                content += `<div>${escapeHtml(pub.content)}</div>`;
+            }
+            
+            if (pub.imageUrl) {
+                content += `<img src="${pub.imageUrl}" onclick="window.open(this.src)">`;
+            }
+            
+            div.innerHTML = content;
+            container.insertBefore(div, container.firstChild);
+        }
+
+        function handlePubImage(input) {
+            if (input.files && input.files[0]) {
+                const label = input.nextElementSibling;
+                label.textContent = `✓ ${input.files[0].name}`;
+            }
+        }
+
+        // Users & Private Chat
+        async function loadUsers() {
+            try {
+                const response = await fetch('/api/users');
+                const users = await response.json();
+                
+                const container = document.getElementById('userList');
+                container.innerHTML = '';
+                
+                users.forEach(user => {
+                    if (user.email !== currentUser.email) {
+                        const div = document.createElement('div');
+                        div.className = 'user-item';
+                        div.onclick = () => openPrivateChat(user);
+                        div.innerHTML = `
+                            <div class="user-item-avatar">${user.name.charAt(0).toUpperCase()}</div>
+                            <div>
+                                <div>${user.name}</div>
+                                <div style="font-size: 12px; color: #999;">${user.email}</div>
+                            </div>
+                            ${user.isAdmin ? '<span class="badge">ADMIN</span>' : ''}
+                        `;
+                        container.appendChild(div);
+                    }
+                });
+            } catch (error) {
+                console.error('Error loading users:', error);
+            }
+        }
+
+        function searchUsers() {
+            const search = document.getElementById('userSearch').value.toLowerCase();
+            const items = document.querySelectorAll('.user-item');
+            
+            items.forEach(item => {
+                const text = item.textContent.toLowerCase();
+                item.style.display = text.includes(search) ? 'flex' : 'none';
+            });
+        }
+
+        function openPrivateChat(user) {
+            currentPrivateChat = user;
+            document.querySelectorAll('.user-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            event.currentTarget.classList.add('active');
+            document.getElementById('privateMessages').innerHTML = 
+                `<div style="text-align: center; color: #999; margin-top: 50px;">
+                    Приватний чат з ${user.name}
+                </div>`;
+        }
+
+        function sendPrivateMessage() {
+            if (!currentPrivateChat) {
+                alert('Оберіть користувача');
+                return;
+            }
+            
+            const input = document.getElementById('privateMessageInput');
+            const content = input.value.trim();
+            
+            if (content && socket) {
+                socket.emit('private_message', {
+                    from: currentUser.email,
+                    to: currentPrivateChat.email,
+                    content: content
+                });
+                input.value = '';
+            }
+        }
+
+        // Admin Panel
+        async function showAdminPanel() {
+            if (!currentUser.isAdmin) return;
+            
+            try {
+                const response = await fetch('/api/users');
+                const users = await response.json();
+                
+                const tbody = document.getElementById('adminUserList');
+                tbody.innerHTML = '';
+                
+                users.forEach(user => {
+                    const tr = document.createElement('tr');
+                    const date = new Date(user.createdAt).toLocaleString('uk-UA');
+                    tr.innerHTML = `
+                        <td>${user.name}</td>
+                        <td>${user.email}</td>
+                        <td>${user.isAdmin ? '<span class="badge">ADMIN</span>' : 'Користувач'}</td>
+                        <td>${date}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+                
+                document.getElementById('adminPanel').style.display = 'flex';
+            } catch (error) {
+                alert('Помилка завантаження даних');
+            }
+        }
+
+        function hideAdminPanel() {
+            document.getElementById('adminPanel').style.display = 'none';
+        }
+
+        // Utilities
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
